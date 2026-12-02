@@ -168,6 +168,13 @@ only when the task touches that topic. Keep this file under 150 lines.
 - pro_impl `services/tasks/k8s`: the three `TestStreamPodLogsLive_*` tests hang in the fake clientset's
   `GetLogs` (client-go v0.36.2; same on a clean HEAD, 2026-11-12) — run the package with
   `-skip TestStreamPodLogsLive` and test log handling through `pumpContainerLogs`.
+- Task JWT source identity is the per-project stable `iss` `<jwt.issuer|web_host>/project/<id>`
+  (URN `semaphore:project:<id>` if no base) — never the mutable project name; rotation is the
+  encrypted `jwt_signing_keyring` ring + `semaphore vault rotate-jwt-key` (old key stays in JWKS
+  for `jwt.max_ttl`, nodes lazy-reload ≤15s); the JWKS-consistent verifier is `pkg/jwt.Verifier`
+  and the fixed accept/reject tokens are `pkg/jwt/task_jwt_fixed_test.go` +
+  `task_jwt_fixtures_consts_test.go` (2026-12-03; details in
+  `AGENTS/work/auth-and-identity/task-jwt-id-tokens.md`).
 
 ## Topic files
 

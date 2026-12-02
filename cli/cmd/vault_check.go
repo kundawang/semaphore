@@ -90,7 +90,15 @@ var vaultCheckCmd = &cobra.Command{
 		if slot == "" {
 			fmt.Println("JWT signing key: not set")
 		} else {
-			fmt.Printf("JWT signing key: %s\n", slot)
+			fmt.Printf("JWT signing key (legacy single-key option): %s\n", slot)
+		}
+
+		ringSlot, err := util.CheckJWTSigningKeyRing(store)
+		if err != nil {
+			panic(err)
+		}
+		if ringSlot != "" {
+			fmt.Printf("JWT signing key ring (rotation): %s\n", ringSlot)
 		}
 
 		if missing > 0 {

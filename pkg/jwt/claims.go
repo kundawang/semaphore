@@ -2,6 +2,7 @@ package jwt
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -25,9 +26,40 @@ func (a Audience) MarshalJSON() ([]byte, error) {
 // IsZero lets `omitempty` skip an empty audience claim.
 func (a Audience) IsZero() bool { return len(a) == 0 }
 
+// UnmarshalJSON accepts both the RFC 7519 forms of "aud": a single JSON
+// string and an array of strings (and null). Without it, unmarshalling a
+// token with one audience into TaskClaims fails because the named slice type
+// does not accept a JSON string.
+func (a *Audience) UnmarshalJSON(data []byte) error {
+	trimmed := strings.TrimSpace(string(data))
+	if trimmed == "" || trimmed == "null" {
+		*a = nil
+		return nil
+	}
+	var single string
+	if err := json.Unmarshal(data, &single); err == nil {
+		*a = Audience{single}
+		return nil
+	}
+	var many []string
+	if err := json.Unmarshal(data, &many); err != nil {
+		return err
+	}
+	*a = Audience(many)
+	return nil
+}
+
 // TaskClaims is the JWT payload issued by Semaphore for a single task run.
+//
+// The claims intentionally carry identifiers only: the per-project stable
+// issuer (see ProjectIssuer), the per-run subject, and the immutable
+// project/template/task/user ids. Project or template display names, signing
+// keys and task-private parameters (extra vars, survey values, secrets) are
+// never placed in the token: names change and the token is handed to external
+// verifiers such as Vault/OpenBao and cloud STS.
 type TaskClaims struct {
-	// Registered claims
+	// Registered claims. Issuer is the stable per-project identifier built by
+	// ProjectIssuer from SignerOptions.Issuer and ProjectID.
 	Issuer    string   `json:"iss,omitempty"`
 	Subject   string   `json:"sub,omitempty"`
 	Audience  Audience `json:"aud,omitempty"`
@@ -36,7 +68,10 @@ type TaskClaims struct {
 	IssuedAt  int64    `json:"iat,omitempty"`
 	JWTID     string   `json:"jti,omitempty"`
 
-	// Semaphore-specific claims
+	// Semaphore-specific verifiable task claims. They let a verifier bind the
+	// token to the exact project/template/task run; the Verifier cross-checks
+	// ProjectID against the project encoded in Issuer and Subject against
+	// TaskID.
 	TaskID     int  `json:"task_id"`
 	ProjectID  int  `json:"project_id"`
 	TemplateID int  `json:"template_id"`
@@ -56,7 +91,17 @@ type TaskInfo struct {
 
 // SignerOptions controls token issuance defaults.
 type SignerOptions struct {
-	Issuer     string
+	// Issuer is the instance-level issuer base (the jwt.issuer config, or the
+	// public web root when that is empty). The actual iss of every token is
+	// ProjectIssuer(Issuer, TaskInfo.ProjectID), so it is stable per project
+	// and survives project renames. An empty base selects the built-in
+	// semaphore:project:<id> issuer.
+	Issuer string
+	// DefaultTTL is used when TaskInfo.TTL is unset.
 	DefaultTTL time.Duration
-	MaxTTL     time.Duration
+	// MaxTTL clamps every requested TTL.
+	MaxTTL time.Duration
+	// Clock returns the current time; defaults to time.Now (UTC). Test-only
+	// injection point for deterministic token fixtures.
+	Clock func() time.Time
 }

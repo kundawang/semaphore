@@ -42,7 +42,10 @@ func TestSigner_SignRoundtrip(t *testing.T) {
 	var claims TaskClaims
 	require.NoError(t, parsed.UnsafeClaimsWithoutVerification(&claims))
 
-	assert.Equal(t, "semaphore", claims.Issuer)
+	// The issuer is the stable per-project identifier derived from the base
+	// and the immutable project id — not the global base alone.
+	assert.Equal(t, ProjectIssuer("semaphore", 7), claims.Issuer)
+	assert.Equal(t, "semaphore/project/7", claims.Issuer)
 	assert.Equal(t, "task:42", claims.Subject)
 	assert.Equal(t, 42, claims.TaskID)
 	assert.Equal(t, 7, claims.ProjectID)
@@ -50,6 +53,16 @@ func TestSigner_SignRoundtrip(t *testing.T) {
 	assert.Equal(t, Audience{"openbao", "vault"}, claims.Audience)
 	assert.NotEmpty(t, claims.JWTID)
 	assert.NotZero(t, claims.ExpiresAt)
+
+	// The same token must verify through the JWKS bytes the endpoint serves.
+	jwks, err := s.JWKS()
+	require.NoError(t, err)
+	verified, err := VerifyJWKS(token, jwks, VerifyOptions{
+		ExpectedIssuer:   ProjectIssuer("semaphore", 7),
+		ExpectedAudience: "vault",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, claims, *verified)
 }
 
 func TestSigner_TTLClamping(t *testing.T) {

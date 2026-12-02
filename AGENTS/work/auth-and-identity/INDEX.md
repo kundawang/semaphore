@@ -11,8 +11,10 @@ what is still open.
 | Adding or reordering LDAP directories, or touching the login page method switcher | `external-identities-and-ldap-providers.md` |
 | Working on self-service identity linking or the `/identities` API | `external-identities-and-ldap-providers.md` |
 | Planning LDAP/OIDC group-to-role mapping (the identity table is its prerequisite) | `external-identities-and-ldap-providers.md` |
-| Touching `SEMAPHORE_JWT`, `jwt_params`, the JWKS endpoint or the signing key | `task-jwt-id-tokens.md` |
-| Asked for key rotation, OIDC discovery or richer claims on task tokens | `task-jwt-id-tokens.md` |
+| Touching `SEMAPHORE_JWT`, `jwt_params`, the JWKS endpoint, the per-project `iss` (`ProjectIssuer`), the key ring or the signing key | `task-jwt-id-tokens.md` |
+| Verifying task JWTs with `pkg/jwt.Verifier`, or changing the fixed two-project/rename/rotation/forged-issuer fixtures in `pkg/jwt/task_jwt_fixed_test.go` | `task-jwt-id-tokens.md` |
+| Running or changing `semaphore vault rotate-jwt-key`, ring reload in HA, or the `jwt_signing_keyring` option | `task-jwt-id-tokens.md` and [`../encryption-keys/keyset-rotation.md`](../encryption-keys/keyset-rotation.md) |
+| Asked for key rotation compatibility, OIDC discovery or richer claims on task tokens | `task-jwt-id-tokens.md` |
 | Picking up the bcrypt-to-Argon2id change or reviewing PR #3902 | `password-hashing-argon2id.md` |
 | Asked why the docs say Argon2id but the code still hashes with bcrypt | `password-hashing-argon2id.md` |
 | Picking up IdP-initiated OIDC login or rebasing PR #3678 / `oidc_idp_init2` | `oidc-idp-initiated-login.md` |
