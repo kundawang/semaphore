@@ -34,7 +34,7 @@ func init() {
 }
 
 func readRegistrationTokenFromFile(path string) {
-	tokenBytes, err := os.ReadFile(path)
+	tokenBytes, err := util.ReadBoundedFile(path, util.MaxSecretFileBytes, "runner registration token file")
 	if err != nil {
 		panic(err)
 	}
@@ -61,9 +61,21 @@ func initRunnerRegistrationToken() {
 		return
 	}
 
-	tokenBytes, err := io.ReadAll(os.Stdin)
+	// Cap the stdin token the same way as token files: a pipe that never
+	// stops or carries a huge payload must not be read into memory unbounded.
+	tokenBytes, err := io.ReadAll(io.LimitReader(os.Stdin, util.MaxSecretFileBytes+1))
 	if err != nil {
 		panic(err)
+	}
+
+	if int64(len(tokenBytes)) > util.MaxSecretFileBytes {
+		panic(&util.FileSizeLimitError{
+			Purpose:  "runner registration token read from stdin",
+			Path:     "<stdin>",
+			Limit:    util.MaxSecretFileBytes,
+			Observed: util.MaxSecretFileBytes + 1,
+			AtLeast:  true,
+		})
 	}
 
 	if len(tokenBytes) == 0 {

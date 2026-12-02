@@ -137,7 +137,7 @@ func (d *LocalAccessKeyDeserializer) deserialize(key *db.AccessKey, decrypt func
 			}
 
 			var data []byte
-			data, err = os.ReadFile(filePath)
+			data, err = util.ReadBoundedFile(filePath, util.MaxSecretFileBytes, "access key source file")
 			if err != nil {
 				return
 			}

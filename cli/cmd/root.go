@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net/http"
@@ -426,6 +427,16 @@ func runService() {
 			panic("You can't use both HTTP redirect address and port at the same time")
 		}
 
+		// Read and parse the certificate and private key through size-capped
+		// readers before any socket is bound. A path that points at a large
+		// data file is rejected here with the path and the limit (the error
+		// never contains key material), instead of the standard library
+		// reading the whole file via os.ReadFile inside ListenAndServeTLS.
+		tlsCertificate, tlsErr := util.ReadTLSKeyPair(util.Config.TLS.CertFile, util.Config.TLS.KeyFile)
+		if tlsErr != nil {
+			log.WithError(tlsErr).Panic("failed to load TLS certificate and private key")
+		}
+
 		var httpRedirectAddr string
 
 		if util.Config.TLS.HTTPRedirectPort != nil {
@@ -470,7 +481,17 @@ func runService() {
 			}()
 		}
 
-		err = http.ListenAndServeTLS(util.Config.Interface+port, util.Config.TLS.CertFile, util.Config.TLS.KeyFile, cropTrailingSlashMiddleware(router))
+		// The certificate is already loaded and validated above; pass it via
+		// TLSConfig and call ListenAndServeTLS with empty file paths so the
+		// standard library does not re-read (and unbounded-read) the files.
+		tlsServer := &http.Server{
+			Addr:    util.Config.Interface + port,
+			Handler: cropTrailingSlashMiddleware(router),
+			TLSConfig: &tls.Config{
+				Certificates: []tls.Certificate{tlsCertificate},
+			},
+		}
+		err = tlsServer.ListenAndServeTLS("", "")
 
 		if err != nil {
 			log.Panic(err)

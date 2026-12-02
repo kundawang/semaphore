@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"sort"
 	"strings"
 	"text/template"
@@ -1070,7 +1069,7 @@ func getRandomProfileName() string {
 }
 
 func getSecretFromFile(source string) (string, error) {
-	content, err := os.ReadFile(source)
+	content, err := util.ReadBoundedFile(source, util.MaxSecretFileBytes, "OIDC provider secret file")
 	if err != nil {
 		return "", err
 	}

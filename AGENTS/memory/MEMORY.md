@@ -8,6 +8,10 @@ only when the task touches that topic. Keep this file under 150 lines.
 
 - Every solution must work in High Availability mode and be secure by design; no global variables
   in Go code — these are the owner's standing constraints for this repo.
+- Every path-driven read of config/cert/key/secret material must go through `util.ReadBoundedFile`
+  with a `util.Max*FileBytes` purpose cap (`util/bounded_file.go`; TLS pairs via `util.ReadTLSKeyPair`);
+  never `os.ReadFile` a configured path — a tens-of-MB file misconfigured as `tls.cert_file` was
+  read whole at startup (hardened 2026-12-03; scenario in `tests/e2e/bounded-file-reads.md`).
 - Never run tasks on the public demo stand `https://semaphore.orbantix.com` (login `demo`/`demo`,
   role task_runner) — it is public; details in `ui-stands.md`.
 - Before repeating a release-notes claim, `git grep` the tag tree (`git grep <term> vX.Y.Z -- '*.go'`) —

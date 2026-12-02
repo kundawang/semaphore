@@ -35,11 +35,12 @@ func newHTTPClient() *http.Client {
 		tlsConfig.InsecureSkipVerify = true
 	}
 	if conn.ServerCACertFile != "" {
-		caCert, err := os.ReadFile(conn.ServerCACertFile)
-		if err == nil {
-			pool := x509.NewCertPool()
-			pool.AppendCertsFromPEM(caCert)
-			tlsConfig.RootCAs = pool
+		if err := configureTLSRootCAs(tlsConfig, conn.ServerCACertFile); err != nil {
+			// The CA path is operator configuration read once at runner
+			// startup; an over-limit or unreadable bundle must abort startup
+			// rather than silently changing the trust store.
+			log.WithError(err).WithField("ca_cert_file", conn.ServerCACertFile).
+				Fatal("failed to load runner TLS CA certificate")
 		}
 	}
 
@@ -76,6 +77,26 @@ func newHTTPClient() *http.Client {
 			return errors.New("runner API redirects are not allowed")
 		},
 	}
+}
+
+// configureTLSRootCAs loads a PEM CA bundle from a configured path through the
+// certificate size cap and installs it as the client's root pool. A bundle
+// with no usable PEM certificate is an error, so a misconfigured path fails at
+// startup instead of silently trusting nothing (or the wrong store).
+func configureTLSRootCAs(tlsConfig *tls.Config, caFile string) error {
+	if caFile == "" {
+		return nil
+	}
+	caCert, err := util.ReadBoundedFile(caFile, util.MaxCertificateFileBytes, "runner TLS CA certificate file")
+	if err != nil {
+		return err
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(caCert) {
+		return fmt.Errorf("runner TLS CA certificate file %q contains no valid PEM certificates", caFile)
+	}
+	tlsConfig.RootCAs = pool
+	return nil
 }
 
 // doRequest sends req through the shared client and arms the response-body
@@ -706,7 +727,7 @@ func (p *JobPool) tryRegisterRunner(configFilePath *string) (ok bool) {
 		}
 
 		var configFileBuffer []byte
-		configFileBuffer, err = os.ReadFile(*configFilePath)
+		configFileBuffer, err = util.ReadBoundedFile(*configFilePath, util.MaxConfigFileBytes, "runner configuration file")
 		if err != nil {
 			log.WithError(err).WithFields(log.Fields{"context": "registration"}).Fatal("failed to read config file")
 			return
