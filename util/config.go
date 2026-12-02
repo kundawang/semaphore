@@ -515,6 +515,23 @@ func InitHANodeID() {
 	}
 }
 
+// EmailAuthType selects how Semaphore identifies itself to the SMTP server.
+type EmailAuthType string
+
+const (
+	// EmailAuthPassword authenticates with email_username and email_password
+	// (AUTH PLAIN/LOGIN). Both fields must be set.
+	EmailAuthPassword EmailAuthType = "password"
+	// EmailAuthAnonymous uses an encrypted connection (implicit TLS or
+	// STARTTLS) and never sends credentials. Use it for relays that admit
+	// senders by source IP instead of AUTH. If the server does not support
+	// TLS, the message is not sent.
+	EmailAuthAnonymous EmailAuthType = "anonymous"
+	// EmailAuthNone connects and sends without TLS or authentication. This is
+	// legacy, unencrypted behaviour and must be selected explicitly.
+	EmailAuthNone EmailAuthType = "none"
+)
+
 type TeamInviteType string
 
 const (
@@ -726,15 +743,21 @@ type ConfigType struct {
 
 	// EmailAlert enables the e-mail notification channel. The email_* settings
 	// below describe the SMTP server it sends through.
-	EmailAlert         bool   `json:"email_alert,omitempty" env:"SEMAPHORE_EMAIL_ALERT"`
-	EmailSender        string `json:"email_sender,omitempty" env:"SEMAPHORE_EMAIL_SENDER"`
-	EmailHost          string `json:"email_host,omitempty" env:"SEMAPHORE_EMAIL_HOST"`
-	EmailPort          string `json:"email_port,omitempty" rule:"^(|[0-9]{1,5})$" env:"SEMAPHORE_EMAIL_PORT"`
-	EmailUsername      string `json:"email_username,omitempty" env:"SEMAPHORE_EMAIL_USERNAME"`
-	EmailPassword      string `json:"email_password,omitempty" env:"SEMAPHORE_EMAIL_PASSWORD,sensitive"`
-	EmailSecure        bool   `json:"email_secure,omitempty" env:"SEMAPHORE_EMAIL_SECURE"`
-	EmailTls           bool   `json:"email_tls,omitempty" env:"SEMAPHORE_EMAIL_TLS"`
-	EmailTlsMinVersion string `json:"email_tls_min_version,omitempty" default:"1.2" rule:"^(1\\.[0123])$" env:"SEMAPHORE_EMAIL_TLS_MIN_VERSION"`
+	EmailAlert bool `json:"email_alert,omitempty" env:"SEMAPHORE_EMAIL_ALERT"`
+	// EmailAuth selects the SMTP authentication mode. `password` authenticates
+	// with email_username/email_password, `anonymous` sends over an encrypted
+	// connection without credentials, and `none` keeps the legacy unencrypted,
+	// unauthenticated behaviour. Empty keeps the legacy inference from
+	// email_secure and is logged as a deprecation warning.
+	EmailAuth EmailAuthType `json:"email_auth,omitempty" rule:"^(|password|anonymous|none)$" env:"SEMAPHORE_EMAIL_AUTH"`
+	EmailSender        string        `json:"email_sender,omitempty" env:"SEMAPHORE_EMAIL_SENDER"`
+	EmailHost          string        `json:"email_host,omitempty" env:"SEMAPHORE_EMAIL_HOST"`
+	EmailPort          string        `json:"email_port,omitempty" rule:"^(|[0-9]{1,5})$" env:"SEMAPHORE_EMAIL_PORT"`
+	EmailUsername      string        `json:"email_username,omitempty" env:"SEMAPHORE_EMAIL_USERNAME"`
+	EmailPassword      string        `json:"email_password,omitempty" env:"SEMAPHORE_EMAIL_PASSWORD,sensitive"`
+	EmailSecure        bool          `json:"email_secure,omitempty" env:"SEMAPHORE_EMAIL_SECURE"`
+	EmailTls           bool          `json:"email_tls,omitempty" env:"SEMAPHORE_EMAIL_TLS"`
+	EmailTlsMinVersion string        `json:"email_tls_min_version,omitempty" default:"1.2" rule:"^(1\\.[0123])$" env:"SEMAPHORE_EMAIL_TLS_MIN_VERSION"`
 
 	// LdapEnable turns on the legacy single-directory LDAP login configured by
 	// the flat ldap_* settings below. Use ldap_providers instead when more than
@@ -2018,6 +2041,10 @@ func validateConfig() {
 	}
 
 	if _, err := validateHAConfig(Config.HA); err != nil {
+		panic(err)
+	}
+
+	if err := validateEmailConfig(Config); err != nil {
 		panic(err)
 	}
 

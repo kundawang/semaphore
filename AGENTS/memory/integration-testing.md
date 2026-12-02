@@ -1,5 +1,17 @@
 # integration-testing — SMTP, subscription proxy, Dredd and the Bookwright repo
 
+## SMTP unit tests (`util/mailer/mailer_test.go`, no Docker)
+
+- In-process fake SMTP server (`fakeSMTP`) with selectable capabilities — STARTTLS/no-AUTH,
+  AUTH (PLAIN+LOGIN), implicit TLS, plaintext — covers the three acceptance profiles without
+  testcontainers. ECDSA self-signed cert with SAN `localhost`+127.0.0.1; tests pass it through
+  `Options.RootCAs`, since the system pool will never trust it.
+- Go `net/textproto` multi-line reply gotcha: the FIRST line of an EHLO reply must also carry
+  the dash (`250-fake`, then `250-STARTTLS`, then `250 ok`). Sending only `250-STARTTLS` + a
+  final `250` makes `smtp.Client.Extension("STARTTLS")` silently return false.
+- The fake only advertises AUTH after TLS (mirrors real relays); implicit-TLS tests initialise
+  `session.tlsUpgraded=true` at construction so EHLO offers AUTH on the first pass.
+
 ## SMTP integration tests (`util/mailer/integration/`)
 
 - Behind `//go:build integration`, run with `task test:be:integration` (CI job `test-integration`

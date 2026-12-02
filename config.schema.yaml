@@ -103,6 +103,14 @@ properties:
   # Alerting — Email (SMTP)
   # ==========================================================================
   email_alert:    { type: boolean }
+  email_auth:
+    type: string
+    enum: ["", password, anonymous, none]
+    description: >-
+      SMTP authentication mode. password: AUTH with email_username/email_password;
+      anonymous: encrypted connection without credentials (TLS mandatory);
+      none: legacy unencrypted, unauthenticated connection.
+      Empty infers the mode from email_secure.
   email_sender:   { type: string }
   email_host:     { type: string }
   email_port:
