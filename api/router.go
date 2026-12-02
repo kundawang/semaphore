@@ -26,6 +26,7 @@ import (
 	"github.com/semaphoreui/semaphore/api/runners"
 
 	"github.com/gorilla/mux"
+	"github.com/semaphoreui/semaphore/api/helpers"
 	"github.com/semaphoreui/semaphore/api/projects"
 	"github.com/semaphoreui/semaphore/api/sockets"
 	"github.com/semaphoreui/semaphore/db"
@@ -155,6 +156,16 @@ func Route(
 	}
 
 	r.Use(mux.CORSMethodMiddleware(r))
+
+	// Make the shared metrics registry available to resource handlers so they
+	// can retire bounded-label series when a project or template is deleted.
+	// The /api/metrics endpoint itself is served by appMetrics under
+	// metricsAuthMiddleware below; this value is only the cleanup handle.
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			next.ServeHTTP(w, helpers.SetContextValue(req, "metrics", appMetrics))
+		})
+	})
 
 	r.Path("/.well-known/jwks.json").Methods("GET", "HEAD").HandlerFunc(jwksController.GetJWKS)
 

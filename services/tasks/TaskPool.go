@@ -326,6 +326,13 @@ func (p *TaskPool) Run() {
 			}).Info("Task added to queue")
 			task.saveStatus()
 
+			// Initial queue depth point for the labeled queue gauge. Later
+			// waiting<->running transitions and bulk dequeues balance it.
+			p.metrics.RecordTaskEnqueued(metrics.TaskLabels{
+				ProjectID:  task.Task.ProjectID,
+				TemplateID: task.Task.TemplateID,
+			})
+
 			p.queueEvents <- PoolEvent{EventTypeNew, task}
 
 		case <-ticker.C: // timer 5 seconds
@@ -919,6 +926,12 @@ func (p *TaskPool) StopTasksByTemplate(projectID int, templateID int, forceStop 
 		if t.Task.Status == task_logger.TaskWaitingStatus {
 			stoppedTasks[t.Task.ID] = struct{}{}
 			p.state.DequeueByID(t.Task.ID)
+			// The bulk path flips these rows in the DB without a
+			// SetStatus transition, so balance the queue gauge here.
+			p.metrics.RecordTaskQueueLeft(metrics.TaskLabels{
+				ProjectID:  t.Task.ProjectID,
+				TemplateID: t.Task.TemplateID,
+			})
 			continue
 		}
 
@@ -1234,6 +1247,21 @@ func (p *TaskPool) AddFailedTask(taskObj db.Task, userID *int, username string, 
 	if err != nil {
 		return
 	}
+
+	// AddFailedTask ends the task without a SetStatus transition (it never
+	// enters the queue), so record its final state explicitly to keep the
+	// labeled lifecycle counters complete. This is a preparation-phase failure
+	// and no execution attempt (running entry) is counted.
+	p.metrics.RecordTaskTransition(metrics.TaskTransition{
+		Labels: metrics.TaskLabels{
+			ProjectID:  taskObj.ProjectID,
+			TemplateID: taskObj.TemplateID,
+		},
+		OldStatus: task_logger.TaskStartingStatus,
+		NewStatus: task_logger.TaskFailStatus,
+		CreatedAt: taskObj.Created,
+		StartedAt: taskObj.Start,
+	})
 
 	actor := audit.SystemActor(audit.ComponentTaskRunner)
 	if userID != nil {

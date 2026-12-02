@@ -340,6 +340,10 @@ func RemoveTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Retire the labeled task-metrics series of this template so repeated
+	// template create/delete cycles do not accumulate time series.
+	helpers.MetricsFromContext(r).RemoveTemplate(tpl.ProjectID, tpl.ID)
+
 	helpers.EventLog(r, helpers.EventLogDelete, helpers.EventLogItem{
 		UserID:      helpers.UserFromContext(r).ID,
 		ProjectID:   tpl.ProjectID,

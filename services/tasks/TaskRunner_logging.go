@@ -13,11 +13,22 @@ import (
 	"github.com/semaphoreui/semaphore/pkg/tz"
 
 	"github.com/semaphoreui/semaphore/api/sockets"
+	"github.com/semaphoreui/semaphore/pkg/metrics"
 	"github.com/semaphoreui/semaphore/pkg/task_logger"
 	"github.com/semaphoreui/semaphore/services/audit"
 	"github.com/semaphoreui/semaphore/util"
 	log "github.com/sirupsen/logrus"
 )
+
+// taskStageHint returns the parser-defined stage type of the task's current
+// output stage. The value is one of the fixed db.TaskStageType enum and is
+// allowlisted by pkg/metrics; it is never task output or free text.
+func (t *TaskRunner) taskStageHint() string {
+	if t.currentStage == nil {
+		return ""
+	}
+	return string(t.currentStage.Type)
+}
 
 func (t *TaskRunner) Log(msg string) {
 	t.LogWithTime(tz.Now(), msg)
@@ -126,13 +137,27 @@ func (t *TaskRunner) SetStatus(status task_logger.TaskStatus) {
 	}
 
 	t.Task.Status = status
-	if t.pool != nil {
-		t.pool.metrics.RecordTaskStatusChange(oldStatus, status)
-	}
 
+	// Stamp the running start before notifying metrics so the lifecycle
+	// histograms can measure Start -> final state.
 	if status == task_logger.TaskRunningStatus {
 		now := tz.Now()
 		t.Task.Start = &now
+	}
+
+	if t.pool != nil {
+		t.pool.metrics.RecordTaskStatusChange(oldStatus, status)
+		t.pool.metrics.RecordTaskTransition(metrics.TaskTransition{
+			Labels: metrics.TaskLabels{
+				ProjectID:  t.Task.ProjectID,
+				TemplateID: t.Task.TemplateID,
+			},
+			OldStatus: oldStatus,
+			NewStatus: status,
+			StageHint: t.taskStageHint(),
+			CreatedAt: t.Task.Created,
+			StartedAt: t.Task.Start,
+		})
 	}
 
 	t.saveStatus()

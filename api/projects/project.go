@@ -180,6 +180,11 @@ func (c *ProjectController) DeleteProject(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// Retire every labeled task-metrics series of this project (including all
+	// of its templates) so repeated project create/delete cycles cannot leave
+	// an unbounded series set behind.
+	helpers.MetricsFromContext(r).RemoveProject(project.ID)
+
 	helpers.Audit(r).Record(r.Context(), audit.Event{
 		Kind:      audit.ResourceProjectDelete,
 		Target:    audit.ResourceTarget(audit.TargetProject, project.ID, project.Name),
