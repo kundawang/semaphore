@@ -11,6 +11,7 @@ storages.
 | Touching the CyberArk PVWA secret storage branch | `decisions.md` |
 | Changing how a task-bound survey secret is created, read at dispatch, expired or swept; wiring survey secrets into the Pro Docker/K8s executors | `survey-secrets-remote-runners.md` |
 | Changing how a survey variable reaches the process (extra-vars / `-var` / argument vs environment variable), or adding a survey var delivery option | `survey-var-target.md` |
+| Configuring the optional `operator_env_var` / `SEMAPHORE_OPERATOR_ENV_VAR` that hands the authenticated starter's username to the process; deterministic `scheduler`/`system` values for unattended sources; the dedup injection point that blocks user vars from forging it; local vs remote runner and the Pro container-executor gap | `operator-env-var.md` |
 | Picking up issue #2212 — survey variables as a reusable project entity assignable to many templates | `reusable-surveys.md` |
 | Picking up issue #2244 — survey defaults missing for scheduled, API-created or integration tasks | `schedule-survey-defaults.md` |
 | Touching `TaskRunner.populateTaskEnvironment` or `SurveyVar.DefaultValue` | `schedule-survey-defaults.md` |

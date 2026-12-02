@@ -80,6 +80,7 @@
         "max_tasks_per_template",
         "env_vars",
         "forwarded_env_vars",
+        "operator_env_var",
         "apps",
         "schedule.",
         "process."

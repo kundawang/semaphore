@@ -244,6 +244,22 @@ properties:
       in env_vars. A bare-metal (systemd) installation behind a corporate proxy
       therefore has to list the proxy variables explicitly, including the bypass
       list for internal hosts: ["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"].
+  operator_env_var:
+    type: string
+    pattern: "^([A-Za-z_][A-Za-z0-9_]*)?$"
+    description: >-
+      Optional name of the process environment variable that receives the identity
+      of the user who started each task, for external audit scripts. Empty (default)
+      disables the injection. The name must be a valid environment variable name;
+      invalid configuration is rejected at startup (also via
+      SEMAPHORE_OPERATOR_ENV_VAR). The value is controlled by Semaphore and cannot
+      be forged or overridden by template/task environment, variable-group ENV
+      variables, env-target survey variables or env secrets: same-named entries are
+      removed before the authoritative value is appended. Authenticated web and API
+      token starts carry the authenticated user's username; scheduled tasks carry
+      "scheduler"; other unattended tasks (autorun, system workflow nodes) carry
+      "system". Set the same option in runner configuration so remote executors
+      inject it as well; the resolved username is sent in the runner job payload.
 
   # ==========================================================================
   # Nested subsystems

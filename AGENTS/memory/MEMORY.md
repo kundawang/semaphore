@@ -150,6 +150,14 @@ only when the task touches that topic. Keep this file under 150 lines.
   container executors, which render one `sh -c` script under `set -e` in
   `pro_impl/services/tasks/containerexec` (Docker and K8s). On `develop` the server stores no runner
   version (`db/Runner.go`), so an old runner silently ignores new `JobData.Template` fields.
+- The optional `operator_env_var` config (`SEMAPHORE_OPERATOR_ENV_VAR`, rule
+  `^([A-Za-z_][A-Za-z0-9_]*)?$`, empty=off) injects the authenticated starter's username as a raw
+  process env value at the END of `LocalExecutor.Prepare` via `applyOperatorEnv`, which first strips
+  every same-named entry from ENV groups/survey/secret/internal vars so user variables cannot forge
+  it; no-user tasks resolve to `scheduler` (ScheduleID set) or `system`. Covers server-local and the
+  runner's shared LocalExecutor (username rides `JobData.Username`; runner config must set the same
+  name); Pro Docker/K8s executors are the known gap. Details and the 2-operator × UI/API/schedule ×
+  local/remote verification: `AGENTS/work/secrets-and-task-vars/operator-env-var.md`.
 - The `migrations` ledger records a version *string*, so a number applied on one branch never re-runs
   on another where it means different SQL. Use one database per branch; to repair, delete the rows
   (`delete from migrations where version in (…)`) and restart so the real migrations apply.

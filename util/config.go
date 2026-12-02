@@ -826,6 +826,29 @@ type ConfigType struct {
 	// ["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"].
 	ForwardedEnvVars []string `json:"forwarded_env_vars,omitempty" env:"SEMAPHORE_FORWARDED_ENV_VARS"`
 
+	// OperatorEnvVar is the optional name of the process environment variable
+	// that receives the identity of the user who started each task, so external
+	// audit scripts can record the operator without reading Semaphore task
+	// details (which are extra-vars or quoted task-detail variables, not a plain
+	// process variable). Empty (the default) disables the injection.
+	//
+	// The name must be a valid environment variable name
+	// ([A-Za-z_][A-Za-z0-9_]*); configuration is rejected at startup otherwise.
+	// The value is controlled by Semaphore and is applied after every
+	// user-controlled source: an entry with the same name coming from a template
+	// or task environment, a variable-group ENV map, an env-target survey
+	// variable or an env secret is removed first, so user variables can neither
+	// forge nor override it.
+	//
+	// Values are deterministic per startup source: an authenticated web session
+	// or API token carries the authenticated user's username (the API token
+	// belongs to a user); a scheduled task carries "scheduler"; every other
+	// unattended task (autorun children, system workflow nodes) carries
+	// "system". The option is read by both the server's local executor and the
+	// runner process, so it must be set in the runner configuration as well for
+	// remote execution; the resolved username itself travels in the job payload.
+	OperatorEnvVar string `json:"operator_env_var,omitempty" rule:"^([A-Za-z_][A-Za-z0-9_]*)?$" env:"SEMAPHORE_OPERATOR_ENV_VAR"`
+
 	Teams *TeamsConfig `json:"teams,omitempty"`
 
 	Syslog *SyslogConfig `json:"syslog,omitempty"`

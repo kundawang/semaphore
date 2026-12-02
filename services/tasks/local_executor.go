@@ -1243,6 +1243,18 @@ func (t *LocalExecutor) Prepare(username string, incomingVersion *string, alias 
 		}
 	}
 
+	// Controlled operator variable for external audit scripts. Injected last
+	// with all same-named entries stripped so user-defined environment variables
+	// cannot forge or override it (see applyOperatorEnv). The username is the
+	// authenticated starter resolved by TaskRunner (from task.UserID on the
+	// server, or the JobData.Username the runner received); unattended tasks
+	// get a deterministic scheduler/system identity. The same config key is
+	// read by the runner process, so local and remote executors behave alike.
+	if operatorEnvName := util.Config.OperatorEnvVar; operatorEnvName != "" {
+		operatorValue := ResolveOperatorValue(t.Task, username)
+		environmentVariables = applyOperatorEnv(environmentVariables, operatorEnvName, operatorValue)
+	}
+
 	t.preparedEnv = environmentVariables
 	t.preparedArgsMap = argsMap
 	t.preparedInputs = inputs
